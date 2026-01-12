@@ -1,0 +1,1562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>ICQ Message Explorer</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root {
+      --bg-gradient-start: #020817;
+      --bg-gradient-end: #061b3a;
+      --accent: #4f9dff;
+      --accent-soft: rgba(79, 157, 255, 0.25);
+      --accent-strong: #7af0ff;
+      --danger: #ff4f6a;
+      --text-main: #e5ecff;
+      --text-muted: #8ca0d0;
+      --card-bg: rgba(6, 20, 48, 0.92);
+      --border-soft: rgba(120, 154, 255, 0.28);
+      --table-header-bg: rgba(9, 40, 90, 0.9);
+      --table-row-alt: rgba(7, 26, 64, 0.9);
+      --shadow-soft: 0 0 40px rgba(0, 0, 0, 0.6);
+      --radius-lg: 18px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text",
+        "Segoe UI", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      background: radial-gradient(circle at top left, #182848 0, #020817 40%),
+                  radial-gradient(circle at bottom right, #020817 0, #00000c 65%);
+      color: var(--text-main);
+    }
+
+    .scanline {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0.06) 0,
+        rgba(255, 255, 255, 0.06) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      mix-blend-mode: soft-light;
+      opacity: 0.3;
+      z-index: 0;
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 1100px;
+      width: 100%;
+      padding: 24px;
+      min-height: 90vh;
+    }
+
+    .card {
+      background: linear-gradient(
+        145deg,
+        rgba(8, 20, 48, 0.95),
+        rgba(6, 16, 38, 0.98)
+      );
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border-soft);
+      box-shadow: var(--shadow-soft);
+      padding: 22px 24px 20px;
+      backdrop-filter: blur(18px);
+      position: relative;
+      overflow: hidden;
+      min-height: 80vh;
+    }
+
+    .card::before {
+      content: "";
+      position: absolute;
+      inset: -200px;
+      background:
+        radial-gradient(circle at 0% 0%, rgba(122, 240, 255, 0.18), transparent 52%),
+        radial-gradient(circle at 100% 0%, rgba(79, 157, 255, 0.18), transparent 50%);
+      opacity: 0.9;
+      mix-blend-mode: screen;
+      pointer-events: none;
+      z-index: -1;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .title-badge {
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      background: radial-gradient(
+        circle at 30% 30%,
+        var(--accent-strong),
+        var(--accent)
+      );
+      box-shadow:
+        0 0 18px rgba(122, 240, 255, 0.6),
+        0 0 42px rgba(79, 157, 255, 0.8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 18px;
+      color: #020617;
+      border: 1px solid rgba(255, 255, 255, 0.6);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 22px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .subtitle {
+      margin-top: 2px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .badge-db {
+      font-size: 12px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(122, 240, 255, 0.6);
+      color: var(--accent-strong);
+      text-shadow: 0 0 8px rgba(122, 240, 255, 0.6);
+      background: radial-gradient(
+        circle at 0 0,
+        rgba(122, 240, 255, 0.18),
+        transparent 55%
+      );
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .badge-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--accent-strong);
+      box-shadow: 0 0 8px rgba(122, 240, 255, 0.8);
+    }
+
+    .sql-section {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .sql-top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .sql-top-left {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .filter-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .filter-label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      opacity: 0.8;
+    }
+
+    .filter-select {
+      min-width: 180px;
+      border-radius: 999px;
+      border: 1px solid rgba(75, 85, 166, 0.9);
+      background-color: #020617;
+      color: var(--text-main);
+      padding: 6px 26px 6px 10px;
+      font-size: 12px;
+      outline: none;
+      appearance: none;
+      position: relative;
+      cursor: pointer;
+      background-image:
+        linear-gradient(45deg, transparent 50%, rgba(148, 163, 255, 0.9) 50%),
+        linear-gradient(135deg, rgba(148, 163, 255, 0.9) 50%, transparent 50%);
+      background-position:
+        calc(100% - 14px) 10px,
+        calc(100% - 9px) 10px;
+      background-size: 6px 6px, 6px 6px;
+      background-repeat: no-repeat;
+      box-shadow:
+        0 0 0 1px rgba(15, 23, 42, 0.9),
+        0 0 12px rgba(15, 23, 42, 0.9);
+    }
+
+    .filter-select option {
+      background-color: #020617;
+      color: var(--text-main);
+    }
+
+    .filter-select:focus {
+      border-color: rgba(59, 130, 246, 0.95);
+      box-shadow:
+        0 0 0 1px rgba(37, 99, 235, 0.7),
+        0 0 18px rgba(37, 99, 235, 0.7);
+    }
+
+    .search-input {
+      min-width: 200px;
+      border-radius: 999px;
+      border: 1px solid rgba(75, 85, 166, 0.9);
+      background-color: #020617;
+      color: var(--text-main);
+      padding: 6px 10px;
+      font-size: 12px;
+      outline: none;
+      box-shadow:
+        0 0 0 1px rgba(15, 23, 42, 0.9),
+        0 0 12px rgba(15, 23, 42, 0.9);
+    }
+
+    .search-input::placeholder {
+      color: rgba(148, 163, 255, 0.7);
+    }
+
+    .search-input:focus {
+      border-color: rgba(59, 130, 246, 0.95);
+      box-shadow:
+        0 0 0 1px rgba(37, 99, 235, 0.7),
+        0 0 18px rgba(37, 99, 235, 0.7);
+    }
+
+    .pill {
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 255, 0.5);
+      padding: 3px 8px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: rgba(191, 219, 254, 0.88);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .pill-icon {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(96, 165, 250, 0.9);
+      box-shadow: 0 0 6px rgba(96, 165, 250, 0.9);
+    }
+
+    .sql-panel {
+      background: radial-gradient(
+        circle at top,
+        rgba(37, 99, 235, 0.25),
+        rgba(15, 23, 42, 0.95)
+      );
+      border-radius: 16px;
+      border: 1px solid rgba(51, 65, 152, 0.9);
+      padding: 14px 14px 12px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .sql-panel::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      border: 1px solid transparent;
+      background: linear-gradient(
+          135deg,
+          rgba(122, 240, 255, 0.2),
+          rgba(37, 99, 235, 0.0),
+          rgba(122, 240, 255, 0.15)
+        )
+        border-box;
+      mask:
+        linear-gradient(#000 0 0) padding-box,
+        linear-gradient(#000 0 0);
+      mask-composite: exclude;
+      opacity: 0.6;
+      pointer-events: none;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 140px;
+      resize: vertical;
+      border-radius: 12px;
+      border: 1px solid rgba(75, 85, 166, 0.9);
+      background: radial-gradient(
+          circle at top left,
+          rgba(30, 64, 175, 0.38),
+          rgba(15, 23, 42, 1)
+        );
+      color: var(--text-main);
+      padding: 10px 11px;
+      font-size: 13px;
+      line-height: 1.4;
+      outline: none;
+      box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.85);
+      caret-color: var(--accent-strong);
+      font-family: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, Monaco,
+        Consolas, monospace;
+    }
+
+    textarea::placeholder {
+      color: rgba(148, 163, 255, 0.7);
+    }
+
+    textarea:focus {
+      box-shadow:
+        0 0 0 1px rgba(37, 99, 235, 0.7),
+        0 0 0 1px rgba(37, 99, 235, 0.3),
+        0 0 25px rgba(37, 99, 235, 0.55);
+      border-color: rgba(59, 130, 246, 0.95);
+    }
+
+    .sql-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 8px;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--text-muted);
+      flex-wrap: wrap;
+    }
+
+    .hint {
+      opacity: 0.9;
+    }
+
+    .hint code {
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(55, 65, 194, 0.9);
+      color: rgba(191, 219, 254, 0.96);
+    }
+
+    .btn-primary {
+      border-radius: 999px;
+      border: none;
+      padding: 7px 18px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      background: radial-gradient(circle at 0% 0%, var(--accent-strong), var(--accent));
+      color: #020617;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow:
+        0 0 10px rgba(122, 240, 255, 0.6),
+        0 0 28px rgba(79, 157, 255, 0.8);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .btn-primary::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        120deg,
+        transparent 0%,
+        rgba(255, 255, 255, 0.15) 35%,
+        transparent 70%
+      );
+      transform: translateX(-100%);
+      transition: transform 0.45s ease-out;
+    }
+
+    .btn-primary:hover::after {
+      transform: translateX(100%);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.7;
+      cursor: default;
+      box-shadow: none;
+    }
+
+    .btn-icon {
+      font-size: 11px;
+    }
+
+    .results-section {
+      margin-top: 6px;
+    }
+
+    .results-panel {
+      background: radial-gradient(
+        circle at top,
+        rgba(37, 99, 235, 0.25),
+        rgba(15, 23, 42, 0.98)
+      );
+      border-radius: 16px;
+      border: 1px solid rgba(51, 65, 152, 0.9);
+      padding: 12px 14px 10px;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 70vh;
+    }
+
+    .results-panel::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      border: 1px solid transparent;
+      background: linear-gradient(
+          135deg,
+          rgba(122, 240, 255, 0.2),
+          rgba(37, 99, 235, 0.0),
+          rgba(122, 240, 255, 0.15)
+        )
+        border-box;
+      mask:
+        linear-gradient(#000 0 0) padding-box,
+        linear-gradient(#000 0 0);
+      mask-composite: exclude;
+      opacity: 0.6;
+      pointer-events: none;
+    }
+
+    .results-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: var(--text-muted);
+      position: relative;
+      z-index: 1;
+    }
+
+    .results-header span {
+      opacity: 0.95;
+    }
+
+    .status-bar {
+      font-size: 12px;
+      min-height: 18px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      position: relative;
+      z-index: 1;
+    }
+
+    .status-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-indicator {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(148, 163, 255, 0.7);
+    }
+
+    .status-indicator.ok {
+      background: var(--accent-strong);
+      box-shadow: 0 0 10px rgba(122, 240, 255, 0.9);
+    }
+
+    .status-indicator.err {
+      background: var(--danger);
+      box-shadow: 0 0 10px rgba(248, 113, 113, 0.9);
+    }
+
+    .status-message {
+      opacity: 0.95;
+    }
+
+    .status-stats {
+      font-size: 11px;
+      opacity: 0.9;
+    }
+
+    .results-card {
+      border-radius: 12px;
+      border: 1px solid rgba(55, 65, 184, 0.9);
+      background: radial-gradient(
+          circle at 0 0,
+          rgba(59, 130, 246, 0.12),
+          rgba(15, 23, 42, 1)
+        );
+      padding: 10px;
+      flex: 1;
+      min-height: 220px;
+      max-height: 45vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+      z-index: 1;
+    }
+
+    .results-inner {
+      border-radius: 10px;
+      overflow: auto;
+      border: 1px solid rgba(30, 64, 175, 0.9);
+      background: radial-gradient(
+          circle at 50% 0%,
+          rgba(15, 23, 42, 0.3),
+          rgba(15, 23, 42, 1)
+        );
+      box-shadow: inset 0 0 10px rgba(15, 23, 42, 0.9);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      color: var(--text-main);
+      table-layout: fixed;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    thead {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: var(--table-header-bg);
+      box-shadow:
+        0 1px 0 rgba(15, 23, 42, 1),
+        0 0 18px rgba(15, 23, 42, 0.9);
+    }
+
+    th, td {
+      padding: 6px 8px;
+      border-bottom: 1px solid rgba(30, 64, 175, 0.7);
+      text-align: left;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    th[data-column="thread"], td[data-column="thread"] {
+      width: 70px;
+      min-width: 60px;
+      max-width: 80px;
+    }
+
+    th[data-column="direction"], td[data-column="direction"] {
+      width: 100px;
+      min-width: 100px;
+      max-width: 100px;
+    }
+
+    th[data-column="text"], td[data-column="text"] {
+      width: 50%;
+      min-width: 300px;
+      white-space: normal;
+      word-wrap: break-word;
+    }
+
+    th {
+      font-weight: 600;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: rgba(191, 219, 254, 0.9);
+    }
+
+    th.sortable {
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .sort-indicator {
+      margin-left: 4px;
+      font-size: 10px;
+      opacity: 0.7;
+    }
+
+    th.sorted-asc .sort-indicator::before {
+      content: "▲";
+    }
+
+    th.sorted-desc .sort-indicator::before {
+      content: "▼";
+    }
+
+    tbody tr:nth-child(even) {
+      background: var(--table-row-alt);
+    }
+
+    tbody tr:hover {
+      background: rgba(30, 64, 175, 0.8);
+      cursor: pointer;
+    }
+
+    tbody tr.row-selected {
+      background: rgba(37, 99, 235, 0.95);
+    }
+
+    .no-results {
+      text-align: center;
+      padding: 16px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .pagination {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 8px;
+      font-size: 11px;
+      color: var(--text-muted);
+      flex-wrap: wrap;
+    }
+
+    .pagination-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-page {
+      border-radius: 999px;
+      border: 1px solid rgba(75, 85, 166, 0.9);
+      background: rgba(15, 23, 42, 0.95);
+      color: rgba(191, 219, 254, 0.9);
+      font-size: 11px;
+      padding: 4px 9px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .btn-page:hover:not(:disabled) {
+      border-color: rgba(79, 157, 255, 0.95);
+      color: var(--accent-strong);
+      box-shadow: 0 0 10px rgba(37, 99, 235, 0.6);
+    }
+
+    .btn-page:disabled {
+      opacity: 0.4;
+      cursor: default;
+      box-shadow: none;
+    }
+
+    .page-info {
+      opacity: 0.9;
+    }
+
+    .rows-info {
+      opacity: 0.9;
+    }
+
+    .selected-text-panel {
+      margin-top: 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(59, 130, 246, 0.9);
+      background: radial-gradient(
+          circle at 0 0,
+          rgba(37, 99, 235, 0.35),
+          rgba(15, 23, 42, 1)
+        );
+      padding: 8px 10px;
+      font-size: 12px;
+    }
+
+    .selected-text-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: var(--text-muted);
+      font-size: 11px;
+      margin-bottom: 4px;
+    }
+
+    .selected-text-label {
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .selected-text-meta {
+      font-style: italic;
+      opacity: 0.95;
+    }
+
+    .selected-text-content {
+      margin: 0;
+      padding-top: 4px;
+      font-family: "JetBrains Mono", "SF Pro Text", ui-monospace, Menlo, Monaco,
+        Consolas, monospace;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: var(--text-main);
+    }
+
+    .mono {
+      font-family: "JetBrains Mono", "SF Pro Text", ui-monospace, Menlo, Monaco,
+        Consolas, monospace;
+      letter-spacing: 0.03em;
+    }
+
+    .server-warning {
+      display: none;
+      background: linear-gradient(
+        145deg,
+        rgba(255, 79, 106, 0.25),
+        rgba(220, 38, 38, 0.3)
+      );
+      border: 1px solid var(--danger);
+      border-radius: 12px;
+      padding: 12px 16px;
+      margin-bottom: 18px;
+      color: var(--text-main);
+      font-size: 13px;
+      box-shadow:
+        0 0 20px rgba(255, 79, 106, 0.4),
+        0 0 40px rgba(255, 79, 106, 0.2);
+      position: relative;
+      z-index: 1;
+      animation: pulse-warning 2s ease-in-out infinite;
+    }
+
+    .server-warning.show {
+      display: block;
+    }
+
+    .server-warning-content {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .server-warning-icon {
+      font-size: 16px;
+      color: var(--danger);
+      text-shadow: 0 0 10px rgba(255, 79, 106, 0.8);
+    }
+
+    .server-warning-text {
+      flex: 1;
+    }
+
+    .server-warning-text strong {
+      color: var(--danger);
+      text-shadow: 0 0 8px rgba(255, 79, 106, 0.6);
+    }
+
+    @keyframes pulse-warning {
+      0%, 100% {
+        box-shadow:
+          0 0 20px rgba(255, 79, 106, 0.4),
+          0 0 40px rgba(255, 79, 106, 0.2);
+      }
+      50% {
+        box-shadow:
+          0 0 30px rgba(255, 79, 106, 0.6),
+          0 0 60px rgba(255, 79, 106, 0.3);
+      }
+    }
+
+    @media (max-width: 900px) {
+      .card {
+        padding: 18px 16px 16px;
+      }
+      .container {
+        padding: 14px;
+      }
+      .results-panel {
+        max-height: 75vh;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="scanline"></div>
+  <div class="container">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="title">
+            <div class="title-badge">IC</div>
+            <div>
+              <h1>ICQ Log Explorer</h1>
+              <div class="subtitle">Query your vintage ICQ message archive with live SQL.</div>
+            </div>
+          </div>
+        </div>
+        <div class="badge-db">
+          <span class="badge-dot"></span>
+          <span class="mono">icq_archive.sqlite</span>
+        </div>
+      </div>
+
+      <div id="server-warning" class="server-warning">
+        <div class="server-warning-content">
+          <span class="server-warning-icon">⚠</span>
+          <div class="server-warning-text">
+            <strong>Server Connection Failed:</strong> Cannot connect to the Flask server.
+            Please ensure the server is running at <span class="mono">http://localhost:8300</span>.
+            <br><br>
+            <strong>Note:</strong> If you opened this file directly (file://), you must access it through the dashboard hub instead.
+          </div>
+        </div>
+      </div>
+
+      <div class="sql-section">
+        <div class="sql-top-row">
+          <div class="sql-top-left">
+            <div>SQL Console</div>
+            <div class="filter-row">
+              <span class="filter-label">Filter by sender</span>
+              <select id="sender-filter" class="filter-select">
+                <option value="">All senders (no filter)</option>
+              </select>
+              <input
+                id="search-input"
+                class="search-input"
+                type="text"
+                placeholder="Search all fields..."
+              />
+            </div>
+          </div>
+          <div class="pill">
+            <span class="pill-icon"></span>
+            <span>Read-only SELECT</span>
+          </div>
+        </div>
+
+        <div class="sql-panel">
+          <textarea id="sql-input" spellcheck="false"
+            placeholder="Example:
+SELECT c.nickname AS sender, m.direction, m.text, m.timestamp_utc AS timestamp
+FROM message m
+LEFT JOIN contact c ON m.contact_id = c.id
+WHERE c.nickname = 'John'
+ORDER BY m.timestamp_utc DESC;">
+          </textarea>
+          <div class="sql-footer">
+            <div class="hint">
+              Only <code>SELECT</code> queries are allowed. Up to 20 rows per page.
+              Sender &amp; search filters are applied on top.
+            </div>
+            <button id="run-btn" class="btn-primary">
+              <span class="btn-icon">▶</span>
+              <span>Run query</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="results-section">
+        <div class="results-panel">
+          <div class="results-header">
+            <span>Result Set</span>
+            <span style="font-size:11px; color:var(--text-muted);">
+              Click a column header to sort, and a row to view full message text.
+            </span>
+          </div>
+
+      <div class="status-bar">
+        <div class="status-left">
+          <div id="status-indicator" class="status-indicator"></div>
+            <div id="status-message" class="status-message">
+              Ready. Enter SQL and hit <span class="mono">Run query</span>, or use sender &amp; search filters.
+            </div>
+          </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <div id="thread-filter-pill"
+            class="pill"
+            style="display:none; cursor:pointer;">
+            <span class="pill-icon"></span>
+            <span id="thread-filter-text">Thread T000</span>
+            <span style="font-size:12px;">×</span>
+          </div>
+          <div id="status-stats" class="status-stats"></div>
+        </div>
+      </div>
+
+          <div class="results-card">
+            <div id="results-inner" class="results-inner">
+              <div id="no-results" class="no-results">
+                No results yet. Your first 20 rows will appear here.
+              </div>
+              <table id="results-table" style="display:none">
+                <thead id="results-head"></thead>
+                <tbody id="results-body"></tbody>
+              </table>
+            </div>
+
+            <div class="pagination">
+              <div class="pagination-controls">
+                <button id="prev-btn" class="btn-page" disabled>
+                  ‹ Prev
+                </button>
+                <button id="next-btn" class="btn-page" disabled>
+                  Next ›
+                </button>
+                <span id="page-info" class="page-info"></span>
+              </div>
+              <div id="rows-info" class="rows-info"></div>
+            </div>
+          </div>
+
+          <div id="selected-text-panel" class="selected-text-panel" style="display:none">
+            <div class="selected-text-header">
+              <span class="selected-text-label">Selected message text</span>
+              <span id="selected-text-meta" class="selected-text-meta"></span>
+            </div>
+            <pre id="selected-text-content" class="selected-text-content"></pre>
+          </div>
+
+        </div>
+      </div>
+
+
+    </div> <!-- card -->
+  </div> <!-- container -->
+
+  <script>
+    // If opened as file://, redirect to the Flask backend
+    (function() {
+      if (window.location.protocol === "file:") {
+        // Redirect to the Flask backend which serves the same content
+        window.location.href = "http://localhost:8300";
+        return;
+      }
+    })();
+
+    const sqlInput = document.getElementById("sql-input");
+    const runBtn = document.getElementById("run-btn");
+    const statusIndicator = document.getElementById("status-indicator");
+    const statusMessage = document.getElementById("status-message");
+    const statusStats = document.getElementById("status-stats");
+    const resultsTable = document.getElementById("results-table");
+    const resultsHead = document.getElementById("results-head");
+    const resultsBody = document.getElementById("results-body");
+    const noResults = document.getElementById("no-results");
+    const prevBtn = document.getElementById("prev-btn");
+    const nextBtn = document.getElementById("next-btn");
+    const pageInfo = document.getElementById("page-info");
+    const rowsInfo = document.getElementById("rows-info");
+    const senderFilter = document.getElementById("sender-filter");
+    const searchInput = document.getElementById("search-input");
+    const selectedTextPanel = document.getElementById("selected-text-panel");
+    const selectedTextContent = document.getElementById("selected-text-content");
+    const selectedTextMeta = document.getElementById("selected-text-meta");
+    const serverWarning = document.getElementById("server-warning");
+    const threadFilterPill = document.getElementById("thread-filter-pill");
+    const threadFilterText = document.getElementById("thread-filter-text");
+
+    let currentPage = 1;
+    let totalPages = 1;
+    let totalRows = 0;
+    let pageSize = 20;
+    let currentThreadFilter = null;
+
+    let baseSql = "";
+    let textColumnIndex = -1;
+    let senderColumnIndex = -1;
+    let timestampColumnIndex = -1;
+
+    let currentColumns = [];
+    let sortColumnIndex = -1;
+    let sortColumnName = "";
+    let sortDirection = "asc";
+
+    function showServerWarning() {
+      serverWarning.classList.add("show");
+    }
+
+    function hideServerWarning() {
+      serverWarning.classList.remove("show");
+    }
+
+    function isConnectionError(err) {
+      // Check for network/connection errors
+      return (
+        err instanceof TypeError ||
+        err.message?.toLowerCase().includes("fetch") ||
+        err.message?.toLowerCase().includes("network") ||
+        err.message?.toLowerCase().includes("failed to fetch") ||
+        err.message?.toLowerCase().includes("networkerror") ||
+        err.name === "TypeError" ||
+        err.name === "NetworkError"
+      );
+    }
+
+    function setStatus(type, message) {
+      statusIndicator.className = "status-indicator";
+      if (type === "ok") {
+        statusIndicator.classList.add("ok");
+      } else if (type === "err") {
+        statusIndicator.classList.add("err");
+      }
+      statusMessage.innerHTML = message;
+    }
+
+    function updatePagination() {
+      pageInfo.textContent = totalRows
+        ? `Page ${currentPage} of ${totalPages}`
+        : "";
+      if (totalRows > 0) {
+        const start = (currentPage - 1) * pageSize + 1;
+        const end = Math.min(currentPage * pageSize, totalRows);
+        rowsInfo.textContent = `Showing rows ${start} – ${end} of ${totalRows}`;
+      } else {
+        rowsInfo.textContent = "";
+      }
+      prevBtn.disabled = currentPage <= 1;
+      nextBtn.disabled = currentPage >= totalPages;
+    }
+
+    function clearSelection() {
+      selectedTextPanel.style.display = "none";
+      selectedTextContent.textContent = "";
+      selectedTextMeta.textContent = "";
+      document
+        .querySelectorAll("#results-body tr.row-selected")
+        .forEach((row) => row.classList.remove("row-selected"));
+    }
+
+    function pad2(n) {
+      return n.toString().padStart(2, "0");
+    }
+
+    function formatTimestamp(value) {
+      if (!value) return "";
+      const d = new Date(value);
+      if (isNaN(d.getTime())) {
+        return "";
+      }
+      const year = d.getFullYear();
+      const month = pad2(d.getMonth() + 1);
+      const day = pad2(d.getDate());
+      const hour = pad2(d.getHours());
+      const minute = pad2(d.getMinutes());
+      const second = pad2(d.getSeconds());
+      return `${year}-${month}-${day} ${hour}:${minute}:${second}`;
+    }
+
+    function showSelectedText(text, metaSender, metaTimestamp) {
+      if (!text) {
+        selectedTextContent.textContent =
+          "No text available for this row (no 'text' column present).";
+        selectedTextMeta.textContent = "";
+      } else {
+        selectedTextContent.textContent = text;
+        const parts = [];
+        if (metaSender) {
+          parts.push(`sender: ${metaSender}`);
+        }
+        if (metaTimestamp) {
+          parts.push(`timestamp: ${metaTimestamp}`);
+        }
+        selectedTextMeta.textContent = parts.join("  ·  ");
+      }
+      selectedTextPanel.style.display = "block";
+    }
+
+    function applyThreadFilter() {
+      const rows = Array.from(resultsBody.querySelectorAll("tr"));
+
+      if (!currentThreadFilter) {
+        // No active thread filter: show all rows and hide pill
+        rows.forEach((row) => {
+          row.style.display = "";
+          row.classList.remove("thread-filtered");
+        });
+        threadFilterPill.style.display = "none";
+
+        // stats will be set by renderResults()
+        return;
+      }
+
+      // Active filter: show pill + filter rows
+      threadFilterText.textContent = `Thread ${currentThreadFilter}`;
+      threadFilterPill.style.display = "inline-flex";
+
+      let visibleCount = 0;
+      rows.forEach((row) => {
+        const label = row.dataset.threadLabel || "";
+        if (label === currentThreadFilter) {
+          row.style.display = "";
+          row.classList.add("thread-filtered");
+          visibleCount += 1;
+        } else {
+          row.style.display = "none";
+          row.classList.remove("thread-filtered");
+        }
+      });
+
+      if (totalRows) {
+        const baseInfo = `${totalRows} rows · page size ${pageSize}`;
+        const extraInfo = ` · Thread ${currentThreadFilter} on this page (${visibleCount} rows)`;
+        statusStats.textContent = baseInfo + extraInfo;
+      }
+    }
+
+    function renderTableHead(columns) {
+      resultsHead.innerHTML = "";
+      if (!columns.length) {
+        return;
+      }
+      const headRow = document.createElement("tr");
+      columns.forEach((name, index) => {
+        const th = document.createElement("th");
+        const nameLower = String(name).toLowerCase();
+        th.textContent = name;
+        th.dataset.colIndex = index.toString();
+        th.dataset.column = nameLower;
+
+        const isSortable = nameLower !== "thread";
+
+        if (isSortable) {
+          th.classList.add("sortable");
+
+          const indicator = document.createElement("span");
+          indicator.className = "sort-indicator";
+          th.appendChild(indicator);
+
+          if (index === sortColumnIndex) {
+            th.classList.add(
+              sortDirection === "asc" ? "sorted-asc" : "sorted-desc"
+            );
+          }
+
+          th.addEventListener("click", () => {
+            if (!currentColumns.length) return;
+
+            if (sortColumnIndex === index) {
+              sortDirection = sortDirection === "asc" ? "desc" : "asc";
+            } else {
+              sortColumnIndex = index;
+              sortDirection = "asc";
+            }
+
+            sortColumnName = currentColumns[index];
+
+            document
+              .querySelectorAll("#results-head th")
+              .forEach((header) => {
+                header.classList.remove("sorted-asc", "sorted-desc");
+              });
+            th.classList.add(
+              sortDirection === "asc" ? "sorted-asc" : "sorted-desc"
+            );
+
+            currentPage = 1;
+            runQuery(currentPage);
+          });
+        }
+
+        headRow.appendChild(th);
+      });
+      resultsHead.appendChild(headRow);
+    }
+
+    function renderTableBody(columns, rows) {
+      resultsBody.innerHTML = "";
+      clearSelection();
+
+      if (!columns.length || !rows.length) {
+        return;
+      }
+
+      rows.forEach((row) => {
+        const tr = document.createElement("tr");
+
+        const fullText =
+          textColumnIndex >= 0 ? row[textColumnIndex] ?? "" : "";
+        const rawTimestamp =
+          timestampColumnIndex >= 0 ? row[timestampColumnIndex] ?? "" : "";
+        const formattedTimestamp = formatTimestamp(rawTimestamp);
+        const metaSender =
+          senderColumnIndex >= 0 ? row[senderColumnIndex] ?? "" : "";
+        const metaTimestamp = formattedTimestamp || rawTimestamp || "";
+
+        // First column is the synthetic thread label
+        const threadLabel = row[0] ?? "";
+        tr.dataset.threadLabel = threadLabel;
+
+        tr.dataset.fullText = fullText;
+        tr.dataset.metaSender = metaSender;
+        tr.dataset.metaTimestamp = metaTimestamp;
+
+        row.forEach((cell, i) => {
+          const td = document.createElement("td");
+          const colName = columns[i] ? String(columns[i]).toLowerCase() : "";
+          td.dataset.column = colName;
+          let displayValue = cell;
+
+          if (cell === null || cell === undefined) {
+            td.textContent = "NULL";
+            td.style.opacity = "0.65";
+          } else {
+            if (i === timestampColumnIndex) {
+              const formatted = formatTimestamp(cell);
+              displayValue = formatted || cell;
+            }
+            td.textContent = String(displayValue);
+          }
+          td.title = td.textContent;
+          tr.appendChild(td);
+        });
+
+        tr.addEventListener("click", (event) => {
+          const target = event.target;
+          const column = target && target.dataset ? target.dataset.column : "";
+
+          // Special behavior: clicking on the thread column filters to that thread (per page)
+          if (column === "thread") {
+            const label = tr.dataset.threadLabel || "";
+            if (label) {
+              if (currentThreadFilter === label) {
+                currentThreadFilter = null;
+                setStatus("ok", "Cleared thread filter for current page.");
+              } else {
+                currentThreadFilter = label;
+                setStatus("ok", `Filtering current page to ${label}.`);
+              }
+              clearSelection();
+              applyThreadFilter();
+            }
+            event.stopPropagation();
+            return;
+          }
+
+          document
+            .querySelectorAll("#results-body tr.row-selected")
+            .forEach((r) => r.classList.remove("row-selected"));
+          tr.classList.add("row-selected");
+          showSelectedText(
+            tr.dataset.fullText,
+            tr.dataset.metaSender,
+            tr.dataset.metaTimestamp
+          );
+        });
+
+        resultsBody.appendChild(tr);
+      });
+
+      // Re-apply any active thread filter after rendering
+      applyThreadFilter();
+    }
+
+    function renderResults(data) {
+      const cols = data.columns || [];
+      const rows = data.rows || [];
+
+      if (data.applied_sql) {
+        sqlInput.value = data.applied_sql;
+      }
+
+      totalRows = data.total_rows || 0;
+      totalPages = data.total_pages || 1;
+      pageSize = data.page_size || 20;
+      currentPage = data.page || 1;
+
+      clearSelection();
+      currentColumns = cols.slice();
+      currentThreadFilter = null;
+
+      textColumnIndex = cols.findIndex(
+        (name) => String(name).toLowerCase() === "text"
+      );
+      senderColumnIndex = cols.findIndex(
+        (name) => String(name).toLowerCase() === "sender"
+      );
+      timestampColumnIndex = cols.findIndex(
+        (name) => String(name).toLowerCase() === "timestamp"
+      );
+
+      if (!cols.length || !rows.length) {
+        resultsTable.style.display = "none";
+        noResults.style.display = "block";
+        noResults.textContent = totalRows
+          ? "No rows on this page."
+          : "Query returned no rows.";
+        statusStats.textContent = totalRows ? `${totalRows} rows total.` : "";
+        updatePagination();
+        return;
+      }
+
+      resultsTable.style.display = "table";
+      noResults.style.display = "none";
+
+      renderTableHead(cols);
+      renderTableBody(cols, rows);
+
+      statusStats.textContent = `${totalRows} rows · page size ${pageSize}`;
+      updatePagination();
+    }
+
+    async function runQuery(page) {
+      const sender = senderFilter.value;
+      const search = searchInput.value.trim();
+      const sql = baseSql.trim();
+
+      if (!sender && !search && !sql) {
+        setStatus("err", "Please enter a SQL query or use sender/search filters.");
+        return;
+      }
+
+      runBtn.disabled = true;
+      prevBtn.disabled = true;
+      nextBtn.disabled = true;
+      clearSelection();
+
+      if (sender || search) {
+        const bits = [];
+        if (sender) bits.push(`sender <span class=\\"mono\\">${sender}</span>`);
+        if (search) bits.push(`search <span class=\\"mono\\">${search}</span>`);
+        setStatus("ok", "Applying " + bits.join(" & ") + "…");
+      } else {
+        setStatus("ok", "Running query…");
+      }
+
+      try {
+        const response = await fetch("http://localhost:8300/query", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            sql,
+            page,
+            sender,
+            search,
+            sort_column: sortColumnName,
+            sort_direction: sortDirection,
+          }),
+        });
+
+        if (!response.ok) {
+          // Server responded but with an error status
+          hideServerWarning();
+          try {
+            const data = await response.json();
+            const msg = data.error || "Unknown error.";
+            setStatus("err", msg);
+          } catch {
+            setStatus("err", `Server error: ${response.status} ${response.statusText}`);
+          }
+          statusStats.textContent = "";
+          resultsHead.innerHTML = "";
+          resultsBody.innerHTML = "";
+          resultsTable.style.display = "none";
+          noResults.style.display = "block";
+          noResults.textContent = "No results to display.";
+          totalRows = 0;
+          totalPages = 1;
+          currentPage = 1;
+          clearSelection();
+          updatePagination();
+          return;
+        }
+
+        const data = await response.json();
+
+        if (data.error) {
+          hideServerWarning();
+          const msg = data.error || "Unknown error.";
+          setStatus("err", msg);
+          statusStats.textContent = "";
+          resultsHead.innerHTML = "";
+          resultsBody.innerHTML = "";
+          resultsTable.style.display = "none";
+          noResults.style.display = "block";
+          noResults.textContent = "No results to display.";
+          totalRows = 0;
+          totalPages = 1;
+          currentPage = 1;
+          clearSelection();
+          updatePagination();
+          return;
+        }
+
+        hideServerWarning();
+        setStatus("ok", "Query executed successfully.");
+        renderResults(data);
+      } catch (err) {
+        console.error("Query error:", err);
+        const errorMsg = err?.message || String(err) || "Unknown error";
+        if (isConnectionError(err)) {
+          showServerWarning();
+          setStatus("err", `Cannot connect to server: ${errorMsg}. Please check if the Flask server is running on port 8300.`);
+        } else {
+          hideServerWarning();
+          setStatus("err", `Error: ${errorMsg}`);
+        }
+        statusStats.textContent = "";
+        clearSelection();
+      } finally {
+        runBtn.disabled = false;
+      }
+    }
+
+    runBtn.addEventListener("click", () => {
+      baseSql = sqlInput.value.trim();
+      sortColumnIndex = -1;
+      sortColumnName = "";
+      sortDirection = "asc";
+      currentPage = 1;
+      runQuery(currentPage);
+    });
+
+    sqlInput.addEventListener("keydown", (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+        event.preventDefault();
+        baseSql = sqlInput.value.trim();
+        sortColumnIndex = -1;
+        sortColumnName = "";
+        sortDirection = "asc";
+        currentPage = 1;
+        runQuery(currentPage);
+      }
+    });
+
+    prevBtn.addEventListener("click", () => {
+      if (currentPage > 1) {
+        currentPage -= 1;
+        runQuery(currentPage);
+      }
+    });
+
+    nextBtn.addEventListener("click", () => {
+      if (currentPage < totalPages) {
+        currentPage += 1;
+        runQuery(currentPage);
+      }
+    });
+
+    senderFilter.addEventListener("change", () => {
+      currentPage = 1;
+      runQuery(currentPage);
+    });
+
+    searchInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        currentPage = 1;
+        runQuery(currentPage);
+      }
+    });
+
+    async function loadSenders() {
+      try {
+        const response = await fetch("http://localhost:8300/senders");
+        const data = await response.json();
+        const senders = data.senders || [];
+        senders.forEach((s) => {
+          const opt = document.createElement("option");
+          opt.value = s;
+          opt.textContent = s;
+          senderFilter.appendChild(opt);
+        });
+        hideServerWarning();
+      } catch (err) {
+        console.error("Failed to load senders:", err);
+        const errorMsg = err?.message || String(err) || "Unknown error";
+        if (isConnectionError(err)) {
+          showServerWarning();
+          setStatus("err", `Cannot connect to server: ${errorMsg}. Please check if the Flask server is running on port 8300.`);
+        } else {
+          setStatus("err", `Failed to load senders: ${errorMsg}`);
+        }
+      }
+    }
+
+    if (threadFilterPill) {
+      threadFilterPill.addEventListener("click", () => {
+        if (!currentThreadFilter) return;
+        currentThreadFilter = null;
+        setStatus("ok", "Cleared thread filter for current page.");
+        clearSelection();
+        applyThreadFilter();
+      });
+    }
+
+    // Load senders if not redirected
+    if (window.location.protocol !== "file:") {
+      loadSenders();
+    }
+
+
+    // Global error handler to catch unhandled errors and display them in the UI
+    window.addEventListener("error", (event) => {
+      console.error("Global error:", event.error);
+      const errorMessage = event.error?.message || event.message || "An unexpected error occurred";
+      setStatus("err", `Error: ${errorMessage}`);
+      showServerWarning();
+      // Try to prevent default error popup
+      if (event.preventDefault) {
+        event.preventDefault();
+      }
+      return false;
+    }, true);
+
+    // Catch unhandled promise rejections
+    window.addEventListener("unhandledrejection", (event) => {
+      console.error("Unhandled promise rejection:", event.reason);
+      const errorMessage = event.reason?.message || String(event.reason) || "An unexpected error occurred";
+      setStatus("err", `Error: ${errorMessage}`);
+      showServerWarning();
+      // Prevent default error popup
+      event.preventDefault();
+    });
+  </script>
+</body>
+</html>
